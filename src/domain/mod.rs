@@ -1,3 +1,1 @@
-pub mod entities;
-pub mod services;
-pub mod value_objs;
+pub mod template;

@@ -1,19 +1,38 @@
 pub mod application;
-pub mod controllers;
 pub mod domain;
-pub mod infraestructure;
-pub mod models;
-pub mod schema;
+pub mod tui;
 
-#[tokio::main(flavor = "multi_thread", worker_threads = 4)]
-async fn main() {
-    tracing_subscriber::fmt::init();
-    let app = crate::routes::init_routes().await;
-    let listener = tokio::net::TcpListener::bind("0.0.0.0:3099").await.unwrap();
-    axum::serve(
-        listener,
-        app.into_make_service_with_connect_info::<std::net::SocketAddr>(),
-    )
-    .await
-    .unwrap();
+use crate::tui::app::{App, AppResult};
+use crate::tui::event::{Event, EventHandler};
+use crate::tui::handler::handle_key_events;
+use crate::tui::terminal::Tui;
+use ratatui::backend::CrosstermBackend;
+use ratatui::Terminal;
+use std::io;
+
+#[tokio::main]
+async fn main() -> AppResult<()> {
+    let mut app = App::new();
+
+    let backend = CrosstermBackend::new(io::stdout());
+    let terminal = Terminal::new(backend)?;
+    let mut tui = Tui::new(terminal);
+    tui.init()?;
+
+    let mut events = EventHandler::new(250);
+
+    while app.running {
+        tui.draw(&mut app)?;
+
+        match events.next().await {
+            Some(Event::Tick) => app.tick(),
+            Some(Event::Key(key_event)) => handle_key_events(key_event, &mut app).await?,
+            Some(Event::Mouse(_)) => {}
+            Some(Event::Resize(_, _)) => {}
+            None => {}
+        }
+    }
+
+    tui.exit()?;
+    Ok(())
 }

@@ -1,6 +1,8 @@
+pub mod application;
 pub mod controllers;
+pub mod domain;
+pub mod infraestructure;
 pub mod models;
-pub mod routes;
 pub mod schema;
 
 #[tokio::main(flavor = "multi_thread", worker_threads = 4)]

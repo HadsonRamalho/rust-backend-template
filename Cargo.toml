@@ -48,3 +48,4 @@ uuid = { version = "1.18.0", features = ["v4", "serde"] }
 utoipa = "5.4.0"
 utoipa-axum = "0.2.0"
 utoipa-swagger-ui = { version = "9.0.2", features = ["axum"] }
+async-trait = "0.1.89"

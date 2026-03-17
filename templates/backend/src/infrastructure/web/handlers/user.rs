@@ -11,7 +11,7 @@ use crate::infrastructure::web::middleware::jwt::{extract_claims_from_header, ge
 use crate::infrastructure::web::jwt::UserAuthInfo;
 use crate::application::use_cases::user::register::{RegisterUserUseCase, RegisterUserInput};
 use crate::infrastructure::persistence::user::postgres_user_repo::PostgresUserRepository;
-use crate::infrastructure::config::utils::get_conn;
+use crate::infrastructure::config::database::get_conn;
 use crate::domain::entities::user::User;
 use crate::infrastructure::persistence::user::model::UserDbModel;
 use crate::infrastructure::persistence::schema::users::dsl::*;

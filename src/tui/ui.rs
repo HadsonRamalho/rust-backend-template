@@ -1,8 +1,8 @@
 use ratatui::{
+    Frame,
     layout::{Alignment, Constraint, Direction, Layout, Rect},
     style::{Color, Modifier, Style},
     widgets::{Block, Borders, Clear, Paragraph, Wrap},
-    Frame,
 };
 
 use crate::tui::app::{App, CurrentField};
@@ -10,64 +10,132 @@ use crate::tui::app::{App, CurrentField};
 pub fn render(app: &mut App, frame: &mut Frame) {
     let chunks = Layout::default()
         .direction(Direction::Vertical)
-        .margin(2)
+        .margin(1)
         .constraints(
             [
-                Constraint::Length(3),
+                Constraint::Length(1),
                 Constraint::Min(0),
-                Constraint::Length(3),
+                Constraint::Length(1),
             ]
             .as_ref(),
         )
         .split(frame.area());
 
-    let title = Paragraph::new("Backend Builder - Template Generator")
-        .style(Style::default().fg(Color::Cyan).add_modifier(Modifier::BOLD))
-        .alignment(Alignment::Center)
-        .block(Block::default().borders(Borders::ALL));
+    let title = Paragraph::new("BACKEND BUILDER")
+        .style(
+            Style::default()
+                .fg(Color::Cyan)
+                .add_modifier(Modifier::BOLD),
+        )
+        .alignment(Alignment::Center);
     frame.render_widget(title, chunks[0]);
 
     let main_chunks = Layout::default()
         .direction(Direction::Vertical)
         .constraints(
             [
-                Constraint::Length(3),
-                Constraint::Length(3),
-                Constraint::Length(3),
-                Constraint::Length(3),
-                Constraint::Length(3),
-                Constraint::Length(3),
+                Constraint::Length(2),
+                Constraint::Length(2),
+                Constraint::Length(2),
+                Constraint::Length(2),
+                Constraint::Length(2),
+                Constraint::Length(2),
+                Constraint::Length(2),
+                Constraint::Length(2),
+                Constraint::Length(2),
             ]
             .as_ref(),
         )
         .split(chunks[1]);
 
-    render_input(frame, main_chunks[0], "Project Name", &app.config.metadata.name, app.current_field == CurrentField::ProjectName);
-    render_input(frame, main_chunks[1], "Description", &app.config.metadata.description, app.current_field == CurrentField::ProjectDescription);
-    render_option(frame, main_chunks[2], "Database", &format!("{:?}", app.config.database), app.current_field == CurrentField::Database);
-    render_option(frame, main_chunks[3], "Auth", &format!("{:?}", app.config.auth), app.current_field == CurrentField::Auth);
-    render_option(frame, main_chunks[4], "Include Documentation", if app.config.include_docs { "Yes" } else { "No" }, app.current_field == CurrentField::Docs);
-    
+    render_row(
+        frame,
+        main_chunks[0],
+        "Name",
+        &app.config.metadata.name,
+        app.current_field == CurrentField::ProjectName,
+    );
+    render_row(
+        frame,
+        main_chunks[1],
+        "Desc",
+        &app.config.metadata.description,
+        app.current_field == CurrentField::ProjectDescription,
+    );
+    render_row(
+        frame,
+        main_chunks[2],
+        "DB",
+        &format!("{:?}", app.config.database),
+        app.current_field == CurrentField::Database,
+    );
+    render_row(
+        frame,
+        main_chunks[3],
+        "Auth",
+        &format!("{:?}", app.config.auth),
+        app.current_field == CurrentField::Auth,
+    );
+    render_row(
+        frame,
+        main_chunks[4],
+        "Enc",
+        &format!("{:?}", app.config.encryption),
+        app.current_field == CurrentField::Encryption,
+    );
+    render_row(
+        frame,
+        main_chunks[5],
+        "User Domain",
+        if app.config.include_user_domain {
+            "Included"
+        } else {
+            "Excluded"
+        },
+        app.current_field == CurrentField::UserDomain,
+    );
+    render_row(
+        frame,
+        main_chunks[6],
+        "Login System",
+        if app.config.include_login {
+            "Included"
+        } else {
+            "Excluded"
+        },
+        app.current_field == CurrentField::LoginSystem,
+    );
+    render_row(
+        frame,
+        main_chunks[7],
+        "Docs",
+        if app.config.include_docs { "Yes" } else { "No" },
+        app.current_field == CurrentField::Docs,
+    );
+
     let submit_style = if app.current_field == CurrentField::Submit {
         Style::default().fg(Color::Black).bg(Color::Green)
     } else {
         Style::default().fg(Color::Green)
     };
-    let submit = Paragraph::new(" [ GENERATE BACKEND ] ")
+    let submit = Paragraph::new(" [ GENERATE ] ")
         .style(submit_style)
-        .alignment(Alignment::Center)
-        .block(Block::default().borders(Borders::ALL));
-    frame.render_widget(submit, main_chunks[5]);
+        .alignment(Alignment::Center);
+    frame.render_widget(submit, main_chunks[8]);
 
-    let footer = Paragraph::new("TAB to switch fields | ENTER to toggle/submit | ESC to quit")
+    let footer = Paragraph::new("TAB: next | ENTER: toggle | ESC: quit")
         .style(Style::default().fg(Color::DarkGray))
         .alignment(Alignment::Center);
     frame.render_widget(footer, chunks[2]);
 
     if app.show_popup {
-        let area = centered_rect(60, 20, frame.area());
+        let area = centered_rect(50, 15, frame.area());
         let popup = Paragraph::new(app.message.as_str())
-            .block(Block::default().title("Message").borders(Borders::ALL).border_style(Style::default().fg(Color::Yellow)))
+            .block(
+                Block::default()
+                    .borders(Borders::ALL)
+                    .border_style(Style::default().fg(Color::LightGreen)),
+            )
             .alignment(Alignment::Center)
             .wrap(Wrap { trim: true });
         frame.render_widget(Clear, area);
@@ -75,26 +143,24 @@ pub fn render(app: &mut App, frame: &mut Frame) {
     }
 }
 
-fn render_input(frame: &mut Frame, area: Rect, label: &str, value: &str, active: bool) {
+fn render_row(frame: &mut Frame, area: Rect, label: &str, value: &str, active: bool) {
     let style = if active {
-        Style::default().fg(Color::Yellow).add_modifier(Modifier::BOLD)
+        Style::default().fg(Color::LightGreen)
     } else {
-        Style::default().fg(Color::White)
+        Style::default().fg(Color::Gray)
     };
-    let p = Paragraph::new(value)
-        .block(Block::default().title(label).borders(Borders::ALL).border_style(style));
-    frame.render_widget(p, area);
-}
 
-fn render_option(frame: &mut Frame, area: Rect, label: &str, value: &str, active: bool) {
-    let style = if active {
-        Style::default().fg(Color::Yellow).add_modifier(Modifier::BOLD)
-    } else {
-        Style::default().fg(Color::White)
-    };
-    let p = Paragraph::new(format!("< {} >", value))
-        .block(Block::default().title(label).borders(Borders::ALL).border_style(style));
-    frame.render_widget(p, area);
+    let label_span =
+        Paragraph::new(format!("{:>15}: ", label)).style(Style::default().fg(Color::White));
+    let value_span = Paragraph::new(value).style(style);
+
+    let row_chunks = Layout::default()
+        .direction(Direction::Horizontal)
+        .constraints([Constraint::Length(18), Constraint::Min(0)].as_ref())
+        .split(area);
+
+    frame.render_widget(label_span, row_chunks[0]);
+    frame.render_widget(value_span, row_chunks[1]);
 }
 
 fn centered_rect(percent_x: u16, percent_y: u16, r: Rect) -> Rect {

@@ -4,125 +4,83 @@ use crate::infrastructure::web::{error::ApiError, jwt::{Claims, UserAuthInfo}};
 use axum::{Json, body::Body, extract::Request, middleware::Next, response::Response};
 use dotenvy::dotenv;
 use hyper::{HeaderMap, StatusCode};
-use jsonwebtoken::{Algorithm, DecodingKey, EncodingKey, Header, Validation, decode};
+use jsonwebtoken::{decode, encode, DecodingKey, EncodingKey, Header, Validation};
 
 pub async fn jwt_auth(
+    headers: HeaderMap,
     req: Request<Body>,
     next: Next,
 ) -> Result<Response, (StatusCode, Json<String>)> {
-    let _ = extract_claims_from_header(req.headers()).await?;
+    let _ = extract_claims_from_header(&headers).await?;
     Ok(next.run(req).await)
 }
 
 pub async fn extract_claims_from_header(
     headers: &HeaderMap,
 ) -> Result<(String, Claims), (StatusCode, Json<String>)> {
+    dotenv().ok();
+    let secret = env::var("JWT_SECRET").map_err(|_| {
+        (
+            StatusCode::INTERNAL_SERVER_ERROR,
+            Json(ApiError::Internal("JWT_SECRET not set".to_string()).to_string()),
+        )
+    })?;
+
     let auth_header = headers
         .get("Authorization")
-        .and_then(|value| value.to_str().ok());
+        .and_then(|h| h.to_str().ok())
+        .ok_or((
+            StatusCode::UNAUTHORIZED,
+            Json(ApiError::MissingToken.to_string()),
+        ))?;
 
-    let token = match auth_header {
-        Some(header) if header.starts_with("Bearer ") => {
-            Some(header.trim_start_matches("Bearer ").trim())
-        }
-        _ => None,
-    };
+    if !auth_header.starts_with("Bearer ") {
+        return Err((
+            StatusCode::UNAUTHORIZED,
+            Json(ApiError::InvalidToken.to_string()),
+        ));
+    }
 
-    let token = match token {
-        Some(t) => t,
-        None => {
-            return Err((
-                StatusCode::UNAUTHORIZED,
-                Json(ApiError::InvalidAuthorizationToken.to_string()),
-            ));
-        }
-    };
+    let token = &auth_header[7..];
 
-    let secret = get_jwt_secret_from_env()?;
-
-    let decoded = decode::<Claims>(
+    let token_data = decode::<Claims>(
         token,
-        &DecodingKey::from_secret(secret.as_bytes()),
-        &Validation::new(Algorithm::HS256),
-    );
+        &DecodingKey::from_secret(secret.as_ref()),
+        &Validation::default(),
+    )
+    .map_err(|e| {
+        (
+            StatusCode::UNAUTHORIZED,
+            Json(ApiError::InvalidTokenFormat(e.to_string()).to_string()),
+        )
+    })?;
 
-    let claims = match decoded {
-        Ok(data) => (token.to_string(), data.claims),
-        Err(_) => {
-            return Err((
-                StatusCode::UNAUTHORIZED,
-                Json(ApiError::InvalidAuthorizationToken.to_string()),
-            ));
-        }
-    };
-
-    let _ = validate_claims(&claims.1).await?;
-
-    Ok(claims)
+    Ok((token.to_string(), token_data.claims))
 }
 
-pub async fn validate_claims(claims: &Claims) -> Result<StatusCode, (StatusCode, Json<String>)> {
-    let mut errors = vec![];
-
-    if claims.id.to_string().trim().is_empty() {
-        errors.push("Invalid ID".to_string())
-    }
-    if claims.public_id.to_string().is_empty() {
-        errors.push("Invalid Public ID".to_string())
-    }
-    if claims.email.is_empty() {
-        errors.push("Invalid E-mail".to_string())
-    }
-    if claims.exp == 0 {
-        errors.push("Invalid expiration date".to_string())
-    }
-
-    let now = chrono::Utc::now().timestamp() as usize;
-    if claims.exp < now {
-        errors.push("Expired token".to_string())
-    }
-
-    if errors.is_empty() {
-        return Ok(StatusCode::OK);
-    }
-
-    Err((
-        StatusCode::UNAUTHORIZED,
-        Json(ApiError::MultipleAuthorizationErrors(errors).to_string()),
-    ))
-}
-
-pub fn get_jwt_secret_from_env() -> Result<String, (StatusCode, Json<String>)> {
+pub fn generate_jwt(user: UserAuthInfo) -> Result<String, (StatusCode, Json<String>)> {
     dotenv().ok();
+    let secret = env::var("JWT_SECRET").map_err(|_| {
+        (
+            StatusCode::INTERNAL_SERVER_ERROR,
+            Json(ApiError::Internal("JWT_SECRET not set".to_string()).to_string()),
+        )
+    })?;
 
-    match env::var("JWT_SECRET") {
-        Ok(secret) => Ok(secret),
-        Err(error) => {
-            return Err((
-                StatusCode::SERVICE_UNAVAILABLE,
-                Json(ApiError::DatabaseConnection(error.to_string()).to_string()),
-            ));
-        }
-    }
-}
-
-pub fn generate_jwt(input: UserAuthInfo) -> Result<String, (StatusCode, Json<String>)> {
     let expiration = chrono::Utc::now()
-        .checked_add_signed(chrono::Duration::hours(1))
-        .expect("Invalid timestamp")
-        .timestamp() as usize;
+        .checked_add_signed(chrono::Duration::hours(24))
+        .expect("valid timestamp")
+        .timestamp();
 
     let claims = Claims {
-        id: input.id,
-        email: input.email.to_string(),
-        exp: expiration,
-        public_id: input.public_id,
-        user_type: input.user_type,
+        id: user.id,
+        public_id: user.public_id,
+        user_type: user.user_type,
+        email: user.email,
+        exp: expiration as usize,
     };
 
-    let secret = get_jwt_secret_from_env()?;
-
-    match jsonwebtoken::encode(
+    match encode(
         &Header::default(),
         &claims,
         &EncodingKey::from_secret(secret.as_ref()),

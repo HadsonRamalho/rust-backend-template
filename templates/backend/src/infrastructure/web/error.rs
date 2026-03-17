@@ -9,25 +9,13 @@ pub enum ApiError {
     #[error("Error while trying to connect to the database: {0}")]
     DatabaseConnection(String),
 
-    #[error("Invalid authorization token")]
-    InvalidAuthorizationToken,
-
-    #[error("Multiple errors while validating the authorization token: {0:?}")]
-    MultipleAuthorizationErrors(Vec<String>),
-
-    #[error("A database error occurred: {0}")]
+    #[error("Database error: {0}")]
     Database(String),
 
-    #[error("Failed to create token: {0}")]
-    CreateToken(String),
+    #[error("Internal error: {0}")]
+    Internal(String),
 
-    #[error("Missing fields in the request")]
-    InvalidData,
-
-    #[error("Invalid email provided")]
-    InvalidEmail,
-
-    #[error("User not found by email")]
+    #[error("Email not found")]
     EmailNotFound,
 
     #[error("User is not active")]
@@ -41,4 +29,16 @@ pub enum ApiError {
 
     #[error("User not found")]
     UserNotFound,
+
+    #[error("Missing token")]
+    MissingToken,
+
+    #[error("Invalid token")]
+    InvalidToken,
+
+    #[error("Invalid token format: {0}")]
+    InvalidTokenFormat(String),
+
+    #[error("Error creating token: {0}")]
+    CreateToken(String),
 }

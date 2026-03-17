@@ -30,12 +30,15 @@ pub async fn handle_key_events(key_event: KeyEvent, app: &mut App) -> AppResult<
             match app.current_field {
                 CurrentField::Database => app.update_database(),
                 CurrentField::Auth => app.update_auth(),
+                CurrentField::Encryption => app.update_encryption(),
+                CurrentField::UserDomain => app.toggle_user_domain(),
+                CurrentField::LoginSystem => app.toggle_login_system(),
                 CurrentField::Docs => app.toggle_docs(),
                 CurrentField::Submit => {
                     let generator = TemplateGenerator::new(app.config.clone(), env::current_dir()?);
                     match generator.generate().await {
                         Ok(_) => {
-                            app.message = format!("Project '{}' generated successfully!", app.config.metadata.name);
+                            app.message = format!("Project '{}' generated!", app.config.metadata.name);
                             app.show_popup = true;
                         }
                         Err(e) => {

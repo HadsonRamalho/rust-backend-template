@@ -3,7 +3,7 @@ use crate::domain::entities::user::User;
 use std::sync::Arc;
 use uuid::Uuid;
 use chrono::NaiveDate;
-use crate::infrastructure::config::utils::{format_document, password_hash, random_public_id};
+use crate::infrastructure::config::{validators::format_document, crypto::{password_hash, random_public_id}};
 
 pub struct RegisterUserInput {
     pub name: String,

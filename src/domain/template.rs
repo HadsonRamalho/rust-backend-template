@@ -13,6 +13,12 @@ pub enum AuthType {
     None,
 }
 
+#[derive(Debug, Clone, Serialize, Deserialize, PartialEq, Eq)]
+pub enum EncryptionType {
+    Bcrypt,
+    Argon2,
+}
+
 #[derive(Debug, Clone, Serialize, Deserialize)]
 pub struct ProjectMetadata {
     pub name: String,
@@ -24,6 +30,9 @@ pub struct BackendConfig {
     pub metadata: ProjectMetadata,
     pub database: DatabaseType,
     pub auth: AuthType,
+    pub encryption: EncryptionType,
+    pub include_user_domain: bool,
+    pub include_login: bool,
     pub include_docs: bool,
 }
 
@@ -36,7 +45,26 @@ impl Default for BackendConfig {
             },
             database: DatabaseType::Postgres,
             auth: AuthType::JWT,
+            encryption: EncryptionType::Bcrypt,
+            include_user_domain: true,
+            include_login: true,
             include_docs: true,
         }
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn test_default_config() {
+        let config = BackendConfig::default();
+        assert_eq!(config.database, DatabaseType::Postgres);
+        assert_eq!(config.auth, AuthType::JWT);
+        assert_eq!(config.encryption, EncryptionType::Bcrypt);
+        assert!(config.include_user_domain);
+        assert!(config.include_login);
+        assert!(config.include_docs);
     }
 }
